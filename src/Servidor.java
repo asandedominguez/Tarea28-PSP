@@ -1,3 +1,8 @@
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.io.PrintWriter;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.util.Random;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
@@ -7,81 +12,81 @@ public class Servidor {
 
     public Random n_random;
     public int numero;
+    public Socket socket;
 
     public Servidor(Random n_random) {
         this.n_random = n_random;
     }
 
     public void num() {
-        try (DatagramSocket dt = new DatagramSocket(6666)) {
-            byte[] buffer = new byte[1024];
-            numero = n_random.nextInt(100) + 1;
-            int cuenta = 0;
-
+        try (ServerSocket dt = new ServerSocket(6666)) {
             while (true) {
-                DatagramPacket td = new DatagramPacket(buffer, buffer.length);
-                dt.receive(td);
-                String texto = new String(td.getData(), 0, td.getLength(), StandardCharsets.UTF_8);
+                Socket socket = dt.accept();
+                BufferedReader entrada = new BufferedReader(new InputStreamReader(socket.getInputStream()));
+                PrintWriter salida = new PrintWriter(socket.getOutputStream(), true);
 
-                if (texto.trim().equalsIgnoreCase("ADIOS")) {
-                    String despedida = "OK Hasta luego\n";
-                    System.out.println(despedida);
-                    byte[] respuesta = despedida.getBytes(StandardCharsets.UTF_8);
-                    dt.send(new DatagramPacket(respuesta, respuesta.length, td.getAddress(), td.getPort()));
-                    break;
+                numero = n_random.nextInt(100) + 1;
+                int cuenta = 0;
+
+                while (true) {
+                    String texto = entrada.readLine();
+
+                    if (texto == null) {
+                        break;
+                    }
+
+                    if (texto.trim().equalsIgnoreCase("ADIOS")) {
+                        String despedida = "OK Hasta luego";
+                        System.out.println(despedida);
+                        salida.println(despedida);
+                        break;
+                    }
+
+                    int adivinar = 0;
+                    try {
+                        adivinar = Integer.parseInt(texto.trim());
+                    } catch (NumberFormatException e) {
+                        String error = "ERR Comando no válido";
+                        System.out.println(error);
+                        salida.println(error);
+                        continue;
+                    }
+
+                    if (adivinar < 1 || adivinar > 100) {
+                        String error = "ERR Comando no válido";
+                        System.out.println(error);
+                        salida.println(error);
+                        continue;
+                    }
+
+                    String mensaje = "";
+
+                    if (adivinar > numero) {
+                        cuenta++;
+                        mensaje = "MENOR";
+                    } else if (adivinar < numero) {
+                        cuenta++;
+                        mensaje = "MAYOR";
+                    } else if (adivinar == numero) {
+                        cuenta++;
+                        mensaje = "ACIERTO en " + cuenta + " intentos";
+                    }
+
+                    System.out.println(mensaje);
+                    salida.println(mensaje);
+
+                    if (adivinar == numero) {
+                        break;
+                    }
                 }
 
-                int adivinar = 0;
-                try {
-                    adivinar = Integer.parseInt(texto.trim());
-                } catch (NumberFormatException e) {
-                    String error = "ERR Comando no válido\n";
-                    System.out.println(error);
-                    byte[] respuesta = error.getBytes(StandardCharsets.UTF_8);
-                    dt.send(new DatagramPacket(respuesta, respuesta.length, td.getAddress(), td.getPort()));
-                    continue;
-                }
-
-                if (adivinar < 1 || adivinar > 100) {
-                    String error = "ERR Comando no válido\n";
-                    System.out.println(error);
-                    byte[] respuesta = error.getBytes(StandardCharsets.UTF_8);
-                    dt.send(new DatagramPacket(respuesta, respuesta.length, td.getAddress(), td.getPort()));
-                    continue;
-                }
-
-                String mensaje = "";
-
-                if (adivinar > numero) {
-                    cuenta++;
-                    mensaje = "MENOR\n";
-                }
-
-                else if (adivinar < numero) {
-                    cuenta++;
-                    mensaje = "MAYOR\n";
-                }
-
-                else if (adivinar == numero) {
-                    cuenta++;
-                    mensaje = "ACIERTO en " + cuenta + " intentos";
-                }
-
-                System.out.println(mensaje);
-                byte[] respuesta = mensaje.getBytes(StandardCharsets.UTF_8);
-
-                dt.send(new DatagramPacket(respuesta, respuesta.length, td.getAddress(), td.getPort()));
-
-                if (adivinar == numero) {
-                    break;
-                }
-
+                socket.close();
             }
         } catch (Exception e) {
             System.out.println(e.getMessage());
         }
-
     }
+
 
     public static void main(String[] args) {
         Servidor s = new Servidor(new Random());

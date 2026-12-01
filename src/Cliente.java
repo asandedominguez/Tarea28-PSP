@@ -1,43 +1,30 @@
-import java.net.DatagramPacket;
-import java.net.DatagramSocket;
-import java.net.InetAddress;
-import java.nio.charset.StandardCharsets;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.io.PrintWriter;
+import java.net.Socket;
 import java.util.Scanner;
 
 public class Cliente {
     public static void main(String[] args) {
-        try (DatagramSocket st = new DatagramSocket()) {
+        try (Socket st = new Socket("localhost", 6666);
+             BufferedReader entrada = new BufferedReader(new InputStreamReader(st.getInputStream()));
+             PrintWriter salida = new PrintWriter(st.getOutputStream(), true);
+             Scanner scanner = new Scanner(System.in)) {
 
             while (true) {
-
-                Scanner scanner = new Scanner(System.in);
                 System.out.println("Dame un número para intentar adivinar: ");
                 String intento = scanner.nextLine();
 
-                try {
-                    InetAddress server = InetAddress.getByName("localhost");
-                    byte[] datos = intento.getBytes(StandardCharsets.UTF_8);
-                    st.send(new DatagramPacket(datos, datos.length, server, 6666));
+                salida.println(intento);
 
-                    byte[] espacio = new byte[1024];
-                    DatagramPacket respuesta = new DatagramPacket(espacio, espacio.length);
+                String mensaje = entrada.readLine();
+                if (mensaje == null) {
+                    break;
+                }
 
-                    try {
-                        st.receive(respuesta);
-                        String mensaje = new String(espacio, 0, respuesta.getLength(), StandardCharsets.UTF_8);
-                        System.out.println(mensaje);
-                        if (mensaje.startsWith("ACIERTO") || mensaje.equals("OK Hasta luego")) {
-                            break;
-                        }
+                System.out.println(mensaje);
 
-                    } catch (Exception e) {
-                        System.out.println(e.getMessage());
-                        break;
-
-                    }
-
-                } catch (Exception e) {
-                    System.out.println(e.getMessage());
+                if (mensaje.startsWith("ACIERTO") || mensaje.equals("OK Hasta luego")) {
                     break;
                 }
             }
